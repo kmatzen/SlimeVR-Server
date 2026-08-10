@@ -50,11 +50,19 @@ With trackers connected, type this at the running server's console:
 record-corpus <name> <seconds> [rate-hz] [output-dir]
 ```
 
-for example `record-corpus walk-in-place 180`. It prompts for the three fields
-no machine can supply — what the recording is for, who wore the trackers, and
-their consent — then records, and writes `<name>.pfr` and `<name>.meta` together
-into `./corpus` (or the directory you name). Move both into this directory and
-commit them as a pair.
+for example `record-corpus walk-in-place 180`. It prompts for the fields no
+machine can supply — what the recording is for, whether anyone wore the
+trackers, who they were or who made the recording, and their agreement — then
+records, and writes `<name>.pfr` and `<name>.meta` together into `./corpus` (or
+the directory you name). Move both into this directory and commit them as a
+pair.
+
+**The wearer question is asked first, because it changes the rest.** A capture
+with a wearer records that person's consent to redistributing their motion. A
+wearer-free capture — the one-tracker tier below is exactly that — records who
+*made* the file and states plainly that no personal motion data is in it. Both
+still require the consent phrase typed verbatim; the gate is the same, it just
+asks the question that applies.
 
 `rate-hz` defaults to 100. Sample rate is not recoverable afterwards, so it is
 recorded rather than assumed — see below.
