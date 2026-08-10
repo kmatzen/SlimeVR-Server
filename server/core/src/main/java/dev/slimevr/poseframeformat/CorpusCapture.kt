@@ -322,9 +322,12 @@ class CorpusCapture(private val server: VRServer) {
 		return listOf(
 			if (none) {
 				"No tracker reported sample timestamps, so this recording carries " +
-					"none. Time alignment will be inert for the whole replay. The " +
-					"firmware must advertise PROTOCOL_SAMPLE_TIMESTAMPS -- this is " +
-					"not recoverable after the session."
+					"none. Time alignment will be inert for the whole replay, and " +
+					"this is not recoverable after the session. PROTOCOL_SAMPLE_TIMESTAMPS " +
+					"is a *server* flag: a tracker sends timestamps when the server " +
+					"advertises it, so the usual cause is a tracker still running a " +
+					"connection from before this server started, holding stale feature " +
+					"flags. Power-cycle the trackers and check again before recording."
 			} else {
 				"$timestamped of ${frames.frameHolders.size} trackers reported sample " +
 					"timestamps. The rest replay as untimestamped and take no part in " +
