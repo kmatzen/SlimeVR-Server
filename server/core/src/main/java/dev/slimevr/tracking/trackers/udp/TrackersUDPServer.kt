@@ -552,13 +552,15 @@ class TrackersUDPServer(private val port: Int, name: String, private val tracker
 				if (tracker.status == TrackerStatus.DISCONNECTED) tracker.status = TrackerStatus.OK
 
 				// Convert the tracker's own measurement time into server time.
-				// Until the clock estimate converges this is a pass-through, so
-				// there is no startup special case -- it simply starts out no
-				// worse than arrival-stamping.
+				// Until the clock estimate converges this falls back to arrival
+				// time, so early samples are wrong by the one-way delay rather
+				// than by the gap between the two clocks' epochs.
 				val trackerMicros =
 					connection.clockSync.unwrapTrackerMicros(packet.timestampMicros)
-				val sampleServerMicros =
-					connection.clockSync.toServerMicros(trackerMicros)
+				val sampleServerMicros = connection.clockSync.toServerMicros(
+					trackerMicros,
+					System.nanoTime() / 1000,
+				)
 
 				val rot29 = AXES_OFFSET * packet.rotation
 				when (packet.dataType) {
