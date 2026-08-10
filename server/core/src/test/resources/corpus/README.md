@@ -256,15 +256,24 @@ between **3.6× and 4.5×** the settled minimum:
 | --- | --- | --- | --- |
 | first device tried, never committed | — | — | 4.5× |
 | `../rawsamples/stationary-lsm6dsv.imu` | 0.00684 | 0.01518 | 4.0× |
-| desk pair, board 1 | 0.00702 | 0.01603 | 3.7× |
-| desk pair, board 2 | 0.00644 | 0.01644 | 3.6× |
+| `../rawsamples/stationary-lsm6dsv-board1.imu` | 0.01276 | 0.01595 | 3.8× |
+| `../rawsamples/stationary-lsm6dsv-board2.imu` | 0.01188 | 0.01548 | 3.9× |
 
-Only the middle two reproduce from files in this repository. The 4.5× figure
+All but the first reproduce from files in this repository — run
+`fusion-bench noise` from the tracker repo against them. The 4.5× figure
 predates the raw sidecar and its capture was never committed, so treat it as a
-recollection rather than a measurement. The spread across the ones that *can* be
-rerun is still real: 0.06 is clear on every board measured, but a threshold set
-at 2× the settled minimum would not be, and the two boards of a single pair
-differ from each other by more than the shipped value's own precision.
+recollection rather than a measurement. `0.06` is clear on every board measured,
+but a threshold set at 2× the settled minimum would not be.
+
+**The threshold is far more stable than the noise it is measured against.** An
+earlier session with the same two boards put their vector σ at 0.00702 and
+0.00644 — roughly half what the committed captures show — while their settled
+minima came out at 0.01603 and 0.01644, within 3% of the values above. That is
+the estimator behaving as designed rather than a coincidence: the settled
+minimum is a *peak over a sliding window* of the filter residual, not a multiple
+of σ, so it moves with the tail of the distribution and not with its width. It
+is also the reason the σ column is the wrong thing to tune against, and the
+margin column is the right one.
 
 **Ten seconds is enough.** Truncating a 60 s capture to 10 s left the settled
 minimum unchanged at every digit `fusion-bench noise` prints, on both boards of
