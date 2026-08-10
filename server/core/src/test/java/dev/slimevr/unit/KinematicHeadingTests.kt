@@ -163,6 +163,97 @@ class KinematicHeadingTests {
 		)
 	}
 
+	/**
+	 * Gait, rather than a linear sweep of the joint angle.
+	 *
+	 * The other cases drive the hinge through a monotonic ramp, which is not
+	 * what a leg does. A walking knee flexes and extends cyclically while the
+	 * thigh pitches at half the rate, so the same joint angles recur many times
+	 * per recording and the samples are far from uniformly distributed. This
+	 * mirrors the trajectory `tools/fusion-bench/simleg.py` generates in the
+	 * tracker repository, where the ground truth is known by construction.
+	 */
+	private fun gait(
+		samples: Int,
+		trueError: Double,
+		wobbleDeg: Double = 0.0,
+	): KinematicHeading {
+		val est = KinematicHeading()
+		val axis = Vector3(1f, 0f, 0f)
+		val cadenceHz = 0.9
+		val rate = 240.0
+
+		for (i in 0 until samples) {
+			val t = i / rate
+			val phase = 2 * PI * cadenceHz * t
+			val thighPitch = deg(25.0) * sin(phase)
+			val knee = deg(55.0) * (0.5 - 0.5 * cos(2 * phase))
+
+			val r1 = aboutX(thighPitch)
+			var r2 = aboutX(thighPitch + knee)
+			if (wobbleDeg != 0.0) {
+				// Rotation the thigh does not share, about an axis orthogonal to
+				// the hinge: the knee behaving partly as a ball joint, which is
+				// what a real knee does under load.
+				r2 = r2.times(aboutZ(deg(wobbleDeg) * sin(3 * phase)))
+			}
+			est.addSample(r1, axis, yaw(trueError).times(r2), axis)
+		}
+		return est
+	}
+
+	private fun aboutZ(radians: Double): Quaternion = Quaternion(
+		cos(radians / 2).toFloat(),
+		0f,
+		0f,
+		sin(radians / 2).toFloat(),
+	)
+
+	@Test
+	fun recoversAKnownHeadingErrorFromWalkingGait() {
+		val trueError = deg(20.0)
+		val est = gait(samples = 14400, trueError = trueError)
+
+		assertTrue(est.hasEstimate, "a flexing knee should be observable")
+		val err = abs(wrap(est.relativeHeadingRad + trueError))
+		assertTrue(
+			err < deg(1.0),
+			"expected ${-trueError} rad, got ${est.relativeHeadingRad} (err ${err * 180 / PI} deg)",
+		)
+	}
+
+	/**
+	 * The case with no hardware analogue and no prior coverage.
+	 *
+	 * A real knee is not a pure hinge; it carries some rotation the thigh does
+	 * not share. The question this answers is whether the estimator degrades
+	 * gracefully or fails silently, and it is the difference between an
+	 * estimator that can be trusted on a body and one that cannot.
+	 */
+	@Test
+	fun staysHonestWhenTheKneeIsNotQuiteAHinge() {
+		val trueError = deg(20.0)
+		val clean = gait(14400, trueError)
+		val wobbly = gait(14400, trueError, wobbleDeg = 12.0)
+
+		assertTrue(
+			wobbly.concentration < clean.concentration,
+			"violating the hinge should reduce confidence: clean " +
+				"${clean.concentration}, wobbly ${wobbly.concentration}",
+		)
+
+		// Either it declines, or whatever it does report is still close to the
+		// truth. What it must not do is report a confident wrong answer.
+		if (wobbly.hasEstimate) {
+			val err = abs(wrap(wobbly.relativeHeadingRad + trueError))
+			assertTrue(
+				err < deg(5.0),
+				"reported a confident estimate ${err * 180 / PI} deg from truth " +
+					"while the hinge assumption was violated",
+			)
+		}
+	}
+
 	@Test
 	fun resetClearsState() {
 		val est = KinematicHeading()
