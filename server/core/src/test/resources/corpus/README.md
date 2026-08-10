@@ -247,8 +247,30 @@ and the cheapest ones need very few:
 
 The single-tracker tier is not a consolation prize. A stationary desk capture is
 enough to measure the noise floor and to check the shipped `restThAcc` against
-it, and on the first device tried that margin turned out to be 4.5× the settled
-minimum — a tuning question answered with one tracker and no wearer.
+it — a tuning question answered with one tracker and no wearer.
+
+Across four captures on LSM6DSV boards, the shipped `restThAcc = 0.06` sits
+between **3.6× and 4.5×** the settled minimum:
+
+| capture | vector σ (m/s²) | settled minimum | margin |
+| --- | --- | --- | --- |
+| first device tried, never committed | — | — | 4.5× |
+| `../rawsamples/stationary-lsm6dsv.imu` | 0.00684 | 0.01518 | 4.0× |
+| desk pair, board 1 | 0.00702 | 0.01603 | 3.7× |
+| desk pair, board 2 | 0.00644 | 0.01644 | 3.6× |
+
+Only the middle two reproduce from files in this repository. The 4.5× figure
+predates the raw sidecar and its capture was never committed, so treat it as a
+recollection rather than a measurement. The spread across the ones that *can* be
+rerun is still real: 0.06 is clear on every board measured, but a threshold set
+at 2× the settled minimum would not be, and the two boards of a single pair
+differ from each other by more than the shipped value's own precision.
+
+**Ten seconds is enough.** Truncating a 60 s capture to 10 s left the settled
+minimum unchanged at every digit `fusion-bench noise` prints, on both boards of
+the pair. The estimator converges well inside the shortest capture worth taking,
+so length buys precision in the *noise floor* and nothing in the threshold —
+which is the number a session is actually run to obtain.
 
 The two-tracker tier deserves particular attention. Issue #3 is the only route
 to bounded yaw this pair of repositories can still take, since the magnetometer
