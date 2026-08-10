@@ -303,7 +303,7 @@ class CorpusCaptureTests {
 	@DisplayName("a completed prompt flow records, with consent stored as a sentence")
 	fun `console happy path`() {
 		val console = Console(
-			answers("walking in place", "A. Person <a@example.com>", "I agree", "hardwood floor"),
+			answers("walking in place", "yes", "A. Person <a@example.com>", "I agree", "hardwood floor"),
 		)
 
 		assertTrue(console.handle("record-corpus walk-in-place 30"))
@@ -326,11 +326,68 @@ class CorpusCaptureTests {
 	@Test
 	@DisplayName("consent not given records nothing")
 	fun `console refuses without consent`() {
-		val console = Console(answers("walking in place", "A. Person", "sure whatever", "notes"))
+		val console = Console(answers("walking in place", "yes", "A. Person", "sure whatever", "notes"))
 
 		assertTrue(console.handle("record-corpus walk-in-place 30"))
 		assertTrue(console.captured.isEmpty())
 		assertTrue(console.output().contains("Consent not given"))
+	}
+
+	/**
+	 * The corpus README's one-tracker tier is explicitly wearer-free: "no
+	 * skeleton involved, so no wearer either". Before #44 the flow could only
+	 * ask who *wore* the trackers, so an honest answer to a desk capture was a
+	 * sentence, and it was then interpolated into the consent field -- which
+	 * produced "given by Nobody wore the trackers; both were stationary on a
+	 * desk...". A field read years later by someone deciding whether the file
+	 * may stay should not read as nonsense, and should not attest that a wearer
+	 * consented when no person's motion was recorded at all.
+	 */
+	@Test
+	@DisplayName("a wearer-free capture records who made it, and says no wearer")
+	fun `console unworn path`() {
+		val console = Console(
+			answers("noise floor characterisation", "no", "A. Person <a@example.com>", "I agree", "on a desk"),
+		)
+
+		assertTrue(console.handle("record-corpus stationary-desk 30"))
+		assertEquals(1, console.captured.size)
+
+		val attestation = console.captured.single()
+		assertEquals("A. Person <a@example.com>", attestation.capturer)
+		assertTrue(
+			attestation.consent.contains("no wearer"),
+			"consent should record the absence of a wearer, got: ${attestation.consent}",
+		)
+		assertFalse(
+			attestation.consent.contains("redistribution under the repository's licence, given by"),
+			"must not claim a wearer agreed to redistribute their motion",
+		)
+		attestation.validate()
+	}
+
+	@Test
+	@DisplayName("the wearer question must be answered")
+	fun `console unworn refuses without agreement`() {
+		val console = Console(
+			answers("noise floor characterisation", "no", "A. Person", "nope", "notes"),
+		)
+
+		assertTrue(console.handle("record-corpus stationary-desk 30"))
+		assertTrue(console.captured.isEmpty())
+		assertTrue(console.output().contains("Agreement not given"))
+	}
+
+	@Test
+	@DisplayName("an unparseable wearer answer re-asks rather than guessing")
+	fun `console reasks the wearer question`() {
+		val console = Console(
+			answers("desk capture", "maybe", "no", "A. Person", "I agree", "notes"),
+		)
+
+		assertTrue(console.handle("record-corpus stationary-desk 30"))
+		assertEquals(1, console.captured.size)
+		assertTrue(console.output().contains("Answer 'yes' or 'no'"))
 	}
 
 	@Test
