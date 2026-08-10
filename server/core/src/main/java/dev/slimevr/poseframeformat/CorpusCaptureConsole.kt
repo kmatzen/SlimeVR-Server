@@ -118,6 +118,31 @@ class CorpusCaptureConsole(
 
 		val description = ask("What is this recording for (the failure mode it exercises)?")
 			?: return null
+
+		// Asked first because it changes what the remaining questions mean. The
+		// corpus README's one-tracker tier is explicitly wearer-free -- "no
+		// skeleton involved, so no wearer either" -- and a flow that can only
+		// ask "who wore the trackers" forces an answer that is either garbled
+		// or false. See #44.
+		val worn = askWorn() ?: return null
+
+		return if (worn) promptWorn(description) else promptUnworn(description)
+	}
+
+	/** Null when the operator abandons the capture. */
+	private fun askWorn(): Boolean? {
+		while (true) {
+			val answer = ask("Did anyone wear the trackers for this recording? (yes/no)")
+				?: return null
+			when (answer.lowercase()) {
+				"y", "yes" -> return true
+				"n", "no" -> return false
+				else -> output.println("Answer 'yes' or 'no'. Blank cancels.")
+			}
+		}
+	}
+
+	private fun promptWorn(description: String): CorpusMetadataWriter.Attestation? {
 		val capturer = ask("Who wore the trackers? Name and contact, committed to the repo.")
 			?: return null
 
@@ -141,6 +166,42 @@ class CorpusCaptureConsole(
 			// is read years later by someone deciding whether the file may stay.
 			consent = "$CONSENT_PHRASE -- redistribution under the repository's licence, " +
 				"given by $capturer",
+			notes = notes,
+		)
+	}
+
+	/**
+	 * The wearer-free path: a bench or desk capture with no person in it.
+	 *
+	 * The gate stays a gate, but it asks the question that actually applies.
+	 * Nobody's motion is being redistributed, so there is no wearer consent to
+	 * obtain; what still matters is who made the file and that they agree to it
+	 * being published. Recording the *absence* of a wearer explicitly is the
+	 * point -- a later reader deciding whether the file may stay needs to know
+	 * that no personal data is in it, and "capturer = some name" alone does not
+	 * say that.
+	 */
+	private fun promptUnworn(description: String): CorpusMetadataWriter.Attestation? {
+		val capturer = ask("Who made this recording? Name and contact, committed to the repo.")
+			?: return null
+
+		output.println()
+		output.println("No wearer, so no motion of a person is recorded and no wearer")
+		output.println("consent applies. This still goes into a public repository.")
+		val agreement = ask("Type '$CONSENT_PHRASE' to publish it under the repository's licence.")
+			?: return null
+		if (!agreement.equals(CONSENT_PHRASE, ignoreCase = true)) {
+			output.println("Agreement not given -- nothing recorded.")
+			return null
+		}
+
+		val notes = ask("Notes (environment, anything worth knowing)? Optional.")
+
+		return CorpusMetadataWriter.Attestation(
+			description = description,
+			capturer = capturer,
+			consent = "$CONSENT_PHRASE -- no wearer, so no personal motion data; " +
+				"published under the repository's licence by $capturer",
 			notes = notes,
 		)
 	}
