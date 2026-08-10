@@ -282,8 +282,18 @@ so length buys precision in the *noise floor* and nothing in the threshold —
 which is the number a session is actually run to obtain.
 
 The two-tracker tier deserves particular attention. Issue #3 is the only route
-to bounded yaw this pair of repositories can still take, since the magnetometer
-path is closed as won't-validate on the firmware side, and it needs one hinge.
+to bounded yaw currently open to this pair of repositories, and it needs one
+hinge.
+
+The magnetometer path is not closed, but it is stalled for want of hardware.
+kmatzen/SlimeVR-Tracker-ESP#2 is open, and the code is written; what is missing
+is a board with the part populated. Measured on the two trackers used for the
+captures here, all three magnetometers fail to acknowledge on the I2C aux bus
+and the server reports `mag NOT_SUPPORTED` — which shows the probe runs and
+fails cleanly, and shows nothing at all about whether the driver works, because
+neither board has the part fitted. An earlier revision of this file called the
+path "closed as won't-validate", which overstated it: unvalidated is not the
+same as unvalidatable.
 
 ### Decide these before the first session, not after
 
