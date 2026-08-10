@@ -183,15 +183,27 @@ class ClockSyncTests {
 		// A sample the tracker stamped at trackerTime happened at
 		// trackerTime - offset in server time.
 		val trackerStamp = 12_000_000L
-		assertEquals(trackerStamp - trueOffset, sync.toServerMicros(trackerStamp))
+		// Arrival is ignored once there is an estimate.
+		assertEquals(
+			trackerStamp - trueOffset,
+			sync.toServerMicros(trackerStamp, 999_999_999L),
+		)
 	}
 
 	@Test
-	fun passesThroughBeforeAnyEstimate() {
-		// Callers should not have to special-case startup.
+	fun fallsBackToArrivalBeforeAnyEstimate() {
+		// A tracker's micros() counts from its own boot, so returning it
+		// unconverted is not server time by any margin -- on hardware the gap
+		// was about 21.6 hours, and it passed every `> 0` check downstream and
+		// was written into recordings as though it meant something. Arrival is
+		// wrong only by the one-way delay.
 		val sync = ClockSync()
 		assertFalse(sync.hasEstimate)
-		assertEquals(123_456L, sync.toServerMicros(123_456))
+
+		val trackerBootRelative = 123_456L
+		val arrival = 1_700_000_000_000_000L
+
+		assertEquals(arrival, sync.toServerMicros(trackerBootRelative, arrival))
 	}
 
 	@Test
@@ -228,7 +240,10 @@ class ClockSyncTests {
 		val rawSkew = abs(stampA - stampB)
 		assertTrue(rawSkew > 11_000_000, "raw stamps should differ hugely, got $rawSkew")
 
-		val correctedSkew = abs(a.toServerMicros(stampA) - b.toServerMicros(stampB))
+		val correctedSkew = abs(
+			a.toServerMicros(stampA, instantServer) -
+				b.toServerMicros(stampB, instantServer),
+		)
 		assertTrue(
 			correctedSkew < 100,
 			"after conversion the two should agree, differed by $correctedSkew us",

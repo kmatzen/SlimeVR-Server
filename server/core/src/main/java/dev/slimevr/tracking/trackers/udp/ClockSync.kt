@@ -164,12 +164,25 @@ class ClockSync(
 	/**
 	 * Converts a tracker timestamp to server time.
 	 *
-	 * [trackerMicros] must be unwrapped. Returns the input unchanged until
-	 * there is an estimate, so a caller need not special-case startup.
+	 * [trackerMicros] must be unwrapped. [arrivalServerMicros] is server time
+	 * at the moment the sample was received, used until there is an estimate.
+	 *
+	 * ## Why the fallback is arrival and not the tracker's own clock
+	 *
+	 * A tracker's `micros()` counts from *its* boot, so it is not server time
+	 * by any margin -- measured on hardware it sat about 21.6 hours away.
+	 * Returning it unconverted produced a timestamp that was wrong by most of a
+	 * day, passed the `> 0` check every consumer makes, and was written into
+	 * recordings as though it meant something.
+	 *
+	 * Arrival time is wrong only by the one-way network delay, which is the
+	 * error an untimestamped tracker already carries. So this is genuinely "no
+	 * worse than arrival-stamping" -- the property the previous implementation
+	 * claimed but did not have.
 	 */
-	fun toServerMicros(trackerMicros: Long): Long {
+	fun toServerMicros(trackerMicros: Long, arrivalServerMicros: Long): Long {
 		if (!hasEstimate) {
-			return trackerMicros
+			return arrivalServerMicros
 		}
 		return trackerMicros - offsetMicros
 	}
